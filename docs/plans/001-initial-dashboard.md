@@ -1,0 +1,89 @@
+# Initial dashboard plan
+
+## Goal and first report
+
+Serve a lightweight companion dashboard for Actual Budget at `/custom/`. Show
+the date picker and a loading message in the initial HTML, and set the picker to
+the user's local date in the browser as the page opens. Serve the HTML
+independently of budget synchronization.
+
+The report compares one configured account's end-of-day balance on the selected
+date with its balances on the same calendar day in earlier months. For example,
+a December 11 selection with history starting in September shows September 11,
+October 11, November 11, and December 11 in chronological order. Changing the
+selected date redraws the chart using the daily balances already in the browser.
+
+- Show up to 12 monthly points ending in the selected month.
+- If an earlier month lacks the selected day, use its last calendar day and show
+  the actual date in the tooltip.
+- Carry forward the previous balance on days without transactions. Omit dates
+  before the available account history. Treat a genuine zero balance as valid.
+- Include transactions dated on each plotted day in that day's end-of-day
+  balance. Keep money in integer minor units until display.
+
+## Milestone 1 — Serve the page locally (complete)
+
+Use Node.js, npm, Fastify, `@fastify/static`, plain HTML, CSS, and browser
+JavaScript. The repository records Node.js 26 in `.node-version` alongside the
+npm lockfile. Serve the browser files directly with no frontend build step.
+
+Bind to loopback by default. Serve the page and its assets under `/custom/` and
+redirect `/custom` to `/custom/` so relative URLs resolve correctly.
+
+**Complete when** a browser opening either URL reaches the dashboard, loads its
+assets under `/custom/`, and immediately shows the local-date picker and
+loading message with no Actual credentials configured.
+
+## Milestone 2 — Make the report usable with synthetic data (pending)
+
+Add Chart.js and serve its browser asset locally. Fetch synthetic daily
+balances asynchronously from a report endpoint using a relative URL under
+`/custom/`. Return only the dates and balances the report needs. Enable the
+fixture path explicitly and surface live connection failures as errors.
+
+Show loading, empty, error with retry, and successful states. Keep the date
+picker usable with keyboard and touch.
+
+**Complete when** the browser shows all four states, retry recovers once the
+endpoint is available, and changing the date with keyboard or touch redraws
+the chart without another request. Verify month-end and leap-year dates,
+days without transactions, the start of account history, and zero balances.
+
+## Milestone 3 — Connect the Actual Budget client (pending)
+
+Add a compatible `@actual-app/api` version. Configure the Actual server URL,
+credentials, budget sync ID, account, and a dedicated private data directory
+on the server. Document the settings with placeholders.
+
+Open the dashboard's own budget copy and synchronize it on demand before
+returning report data. Concurrent requests share an in-flight sync, and a
+failed sync allows a later retry. Use Actual only to read budget data. Leave
+bank imports and transaction edits to Actual users.
+
+Check the installed API's date and cutoff semantics before choosing the
+simplest efficient way to obtain daily balances. Keep private responses out
+of shared caches.
+
+**Complete when** opening balances and same-day transactions produce the
+known end-of-day balances in an isolated test budget. Verify that concurrent
+requests share a sync, that a later request can retry a failed sync, and that
+private report responses carry a cache policy that prevents shared caching.
+
+## Milestone 4 — Prepare deployment (pending)
+
+Document deployment to an ARM64 Debian host behind an existing Apache HTTPS
+virtual host. Build or install dependencies for the target system. Route
+`/custom/` to the loopback Node service ahead of the existing catch-all proxy
+rule. Apply Apache authentication to the page, assets, and data endpoints
+under `/custom/`. Document local WSL development directly via `localhost`.
+
+**Complete when** the deployment instructions cover those steps and explain how
+to verify that unauthenticated requests cannot retrieve balances and that the
+existing Actual application still works. Production configuration changes and
+deployment require a separate request.
+
+## Future reports
+
+Start with one report. Let later dashboard sections load independently with
+their own loading and error states. Revisit shared components or plugin
+infrastructure when a second report creates a concrete need.
