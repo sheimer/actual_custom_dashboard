@@ -10,13 +10,15 @@ const balanceFormat = new Intl.NumberFormat(undefined, {
 });
 let dailyBalances;
 let chart;
+let syntheticReport = false;
 
 const today = new Date();
 const year = today.getFullYear();
 const month = String(today.getMonth() + 1).padStart(2, '0');
 const day = String(today.getDate()).padStart(2, '0');
 
-datePicker.value = `${year}-${month}-${day}`;
+const localToday = `${year}-${month}-${day}`;
+datePicker.value = localToday;
 
 function renderReport() {
   const selectedDate = datePicker.valueAsDate;
@@ -32,7 +34,7 @@ function renderReport() {
     return;
   }
 
-  status.textContent = 'Showing synthetic account balances.';
+  status.textContent = syntheticReport ? 'Showing synthetic account balances.' : '';
   if (!chart) {
     // Keep the vertical scale stable as the selected day changes.
     let minBalance = Infinity;
@@ -84,11 +86,12 @@ async function loadReport() {
   retryButton.hidden = true;
 
   try {
-    const response = await fetch('./api/daily-balances');
+    const response = await fetch(`./api/daily-balances?through=${localToday}`);
     if (!response.ok) {
       throw new Error('Could not load account balances.');
     }
     const balances = await response.json();
+    syntheticReport = response.headers.get('X-Report-Source') === 'synthetic';
     dailyBalances = new Map(balances.map(({ date, balanceMinor }) => [date, balanceMinor]));
     renderReport();
   } catch {

@@ -50,20 +50,22 @@ endpoint is available, and changing the date with keyboard or touch redraws
 the chart without another request. Verify month-end and leap-year dates,
 days without transactions, the start of account history, and zero balances.
 
-## Milestone 3 — Connect the Actual Budget client (pending)
+## Milestone 3 — Connect the Actual Budget client (complete)
 
-Add a compatible `@actual-app/api` version. Configure the Actual server URL,
-credentials, budget sync ID, account, and a dedicated private data directory
-on the server. Document the settings with placeholders.
+Use `@actual-app/api` 26.11.0, verified with a matching isolated sync server.
+Keep the Actual server URL, credentials, budget sync ID, account ID, and
+dedicated data directory in server configuration. See the
+[local setup instructions](../../README.md#run-locally-with-actual-budget).
 
 Open the dashboard's own budget copy and synchronize it on demand before
 returning report data. Concurrent requests share an in-flight sync, and a
 failed sync allows a later retry. Use Actual only to read budget data. Leave
 bank imports and transaction edits to Actual users.
 
-Check the installed API's date and cutoff semantics before choosing the
-simplest efficient way to obtain daily balances. Keep private responses out
-of shared caches.
+The installed API includes transactions dated on its cutoff day. Query the
+account's changes grouped by ledger date, excluding deleted transactions and
+split parents, and accumulate them through the browser's local date. Keep the
+report response out of caches with `Cache-Control: no-store`.
 
 **Complete when** opening balances and same-day transactions produce the
 known end-of-day balances in an isolated test budget. Verify that concurrent
