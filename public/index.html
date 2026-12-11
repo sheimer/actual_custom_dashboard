@@ -5,14 +5,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Actual Budget Dashboard</title>
     <link rel="stylesheet" href="./dashboard.css">
-    <script src="./dashboard.js" defer></script>
+    <script src="./chart.umd.min.js" defer></script>
+    <script src="./dashboard.js" type="module"></script>
   </head>
   <body>
     <main>
       <h1>Account balance history</h1>
       <label for="report-date">Report date</label>
       <input id="report-date" type="date">
-      <p role="status">Loading account balances…</p>
+      <p id="report-status" role="status">Loading account balances…</p>
+      <button id="retry-report" type="button" hidden>Retry</button>
+      <div id="report-chart" hidden>
+        <canvas role="img" aria-label="Monthly end-of-day account balances"></canvas>
+      </div>
     </main>
   </body>
 </html>

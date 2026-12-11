@@ -19,8 +19,15 @@ label {
   margin-bottom: 0.25rem;
 }
 
-input {
+input,
+button {
   font: inherit;
   min-height: 2.75rem;
   padding: 0 0.5rem;
+}
+
+#report-chart {
+  position: relative;
+  height: clamp(16rem, 55vw, 23rem);
+  margin-top: 1.5rem;
 }

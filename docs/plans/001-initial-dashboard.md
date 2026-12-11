@@ -34,12 +34,13 @@ redirect `/custom` to `/custom/` so relative URLs resolve correctly.
 assets under `/custom/`, and immediately shows the local-date picker and
 loading message with no Actual credentials configured.
 
-## Milestone 2 — Make the report usable with synthetic data (pending)
+## Milestone 2 — Make the report usable with synthetic data (complete)
 
 Add Chart.js and serve its browser asset locally. Fetch synthetic daily
 balances asynchronously from a report endpoint using a relative URL under
-`/custom/`. Return only the dates and balances the report needs. Enable the
-fixture path explicitly and surface live connection failures as errors.
+`/custom/`. The endpoint returns only the report dates and balances in integer
+minor units. Enable the fixture explicitly with `npm start -- --synthetic`.
+Surface data-source failures as errors.
 
 Show loading, empty, error with retry, and successful states. Keep the date
 picker usable with keyboard and touch.
