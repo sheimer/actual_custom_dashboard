@@ -7,11 +7,12 @@ the date picker and a loading message in the initial HTML, and set the picker to
 the user's local date in the browser as the page opens. Serve the HTML
 independently of budget synchronization.
 
-The report compares one configured account's end-of-day balance on the selected
-date with its balances on the same calendar day in earlier months. For example,
-a December 11 selection with history starting in September shows September 11,
-October 11, November 11, and December 11 in chronological order. Changing the
-selected date redraws the chart using the daily balances already in the browser.
+The report compares the checked accounts' combined end-of-day balance on the
+selected date with their combined balances on the same calendar day in earlier
+months. A December 11 selection with history starting in September shows
+September 11, October 11, November 11, and December 11 in chronological order.
+Changing the selected date redraws the chart using the daily balances already in
+the browser.
 
 - Show up to 12 monthly points ending in the selected month.
 - If an earlier month lacks the selected day, use its last calendar day and show
@@ -38,8 +39,8 @@ loading message with no Actual credentials configured.
 
 Add Chart.js and serve its browser asset locally. Fetch synthetic daily
 balances asynchronously from a report endpoint using a relative URL under
-`/custom/`. The endpoint returns only the report dates and balances in integer
-minor units. Enable the fixture explicitly with `npm start -- --synthetic`.
+`/custom/`. The endpoint returns report dates and balances in integer minor
+units. Enable the fixture explicitly with `npm start -- --synthetic`.
 Surface data-source failures as errors.
 
 Show loading, empty, error with retry, and successful states. Keep the date
@@ -53,8 +54,8 @@ days without transactions, the start of account history, and zero balances.
 ## Milestone 3 — Connect the Actual Budget client (complete)
 
 Use `@actual-app/api` 26.11.0, verified with a matching isolated sync server.
-Keep the Actual server URL, credentials, budget sync ID, account ID, and
-dedicated data directory in server configuration. See the
+Keep the Actual server URL, credentials, budget sync ID, optional default
+account ID, and dedicated data directory in server configuration. See the
 [local setup instructions](../../README.md#run-locally-with-actual-budget).
 
 Open the dashboard's own budget copy and synchronize it on demand before
@@ -62,8 +63,8 @@ returning report data. Concurrent requests share an in-flight sync, and a
 failed sync allows a later retry. Use Actual only to read budget data. Leave
 bank imports and transaction edits to Actual users.
 
-The installed API includes transactions dated on its cutoff day. Query the
-account's changes grouped by ledger date, excluding deleted transactions and
+The installed API includes transactions dated on its cutoff day. Query balance
+changes grouped by account and ledger date, excluding deleted transactions and
 split parents, and accumulate them through the browser's local date. Keep the
 report response out of caches with `Cache-Control: no-store`.
 
@@ -71,6 +72,20 @@ report response out of caches with `Cache-Control: no-store`.
 known end-of-day balances in an isolated test budget. Verify that concurrent
 requests share a sync, that a later request can retry a failed sync, and that
 private report responses carry a cache policy that prevents shared caching.
+
+## Milestone 3a — Combine selected accounts (complete)
+
+List accounts from the private budget copy and label closed and off-budget
+accounts. Check the configured default if it exists. Sum the checked accounts'
+end-of-day balances in integer minor units and plot a single line. Start the
+combined history on the first date for which every checked account has a
+balance, including genuine zeros. A same-day transfer between two checked
+accounts cancels in the combined total.
+
+**Complete when** checking or unchecking accounts updates the line, clearing
+the selection prompts the user to select an account, and a date change still
+uses the totals already in the browser. Verify sums, staggered opening dates,
+and a transfer in an isolated Actual budget.
 
 ## Milestone 4 — Prepare deployment (pending)
 

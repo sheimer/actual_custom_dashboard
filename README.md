@@ -6,11 +6,12 @@ copy of an Actual Budget file or an opt-in synthetic fixture.
 The browser opens with a date picker set to the user's local date and shows
 a loading message while it fetches daily balances.
 
-The report compares one account's end-of-day balance on the selected date with
-its balances on the same calendar day in earlier months. It shows up to 12
-monthly points in chronological order, using the last day of any shorter month.
-Changing the date redraws the chart on the same vertical scale using the
-balances already in the browser. See the
+Check the accounts to include in the chart. The report compares their combined
+end-of-day balance on the selected date with the same calendar day in earlier
+months. It shows up to 12 monthly points, uses the last day of any shorter
+month, and starts when every checked account has balance history. Changing
+the selection loads new totals. Changing only the date redraws the chart on
+the same vertical scale using the balances already in the browser. See the
 [initial dashboard plan](docs/plans/001-initial-dashboard.md) for implementation
 details and deployment status.
 
@@ -24,7 +25,8 @@ npm start -- --synthetic
 ```
 
 Open [localhost:3080/custom/](http://localhost:3080/custom/). Synthetic mode
-uses generated balances and requires no Actual credentials.
+offers two demo accounts with generated balances and requires no Actual
+credentials.
 
 ## Run locally with Actual Budget
 
@@ -39,7 +41,7 @@ outside the checkout.
 | --- | --- |
 | `ACTUAL_SERVER_URL` | `https://actual.example.com` |
 | `ACTUAL_SYNC_ID` | The budget Sync ID in Actual's advanced settings |
-| `ACTUAL_ACCOUNT_ID` | The account ID from the selected account's URL in Actual |
+| `ACTUAL_ACCOUNT_ID` | Optional. The account ID from the URL of the account to check initially |
 | `ACTUAL_DATA_DIR` | `/path/to/private/dashboard-data` |
 | `ACTUAL_PASSWORD` | The Actual server password |
 | `ACTUAL_BUDGET_PASSWORD` | The budget encryption password, when enabled |
@@ -48,8 +50,9 @@ Use `npm start` with the variables set. If you use an environment file,
 start from the repository root with `node --env-file=/path/to/dashboard.env server.js`.
 Open [localhost:3080/custom/](http://localhost:3080/custom/). The first report
 request opens and syncs the dashboard's private copy. Later report requests
-sync it again. The report uses the configured account through the browser's
-local date and shows a retry button when Actual is unavailable.
+sync it again. The report uses the checked accounts through the browser's
+local date and shows a retry button when Actual is unavailable. The picker
+labels closed and off-budget accounts.
 
 Run `npm test` to check the report's calendar and balance rules against
 synthetic data and an isolated local Actual budget.

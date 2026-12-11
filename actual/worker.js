@@ -6,7 +6,7 @@ import * as actual from '@actual-app/api';
 import { readDailyChanges } from './balances.js';
 
 const checkout = fileURLToPath(new URL('../', import.meta.url));
-const { accountId, budgetPassword, dataDir, password, serverURL, syncId } = workerData;
+const { budgetPassword, dataDir, password, serverURL, syncId } = workerData;
 let initialized = false;
 let budgetOpen = false;
 
@@ -27,9 +27,6 @@ async function openBudget() {
   }
   // In the installed API, downloadBudget also syncs, even for an existing copy.
   await actual.downloadBudget(syncId, { password: budgetPassword });
-  if (!(await actual.getAccounts()).some(account => account.id === accountId)) {
-    throw new Error('The configured Actual account was not found.');
-  }
   budgetOpen = true;
 }
 
@@ -57,7 +54,10 @@ parentPort.on('message', async command => {
     } else {
       await openBudget();
     }
-    parentPort.postMessage(await readDailyChanges(actual, accountId));
+    const accounts = (await actual.getAccounts()).map(({ id, name, closed, offbudget }) => ({
+      id, name, closed, offbudget,
+    }));
+    parentPort.postMessage({ accounts, changes: await readDailyChanges(actual) });
   } catch (error) {
     if (error?.code === 'unauthorized' || error?.code === 'token-expired') {
       await shutdown();

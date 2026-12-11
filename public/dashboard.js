@@ -1,6 +1,8 @@
 import { selectMonthlyBalances } from './monthly-balances.js';
 
 const datePicker = document.querySelector('#report-date');
+const accountPicker = document.querySelector('#account-picker');
+const accountOptions = document.querySelector('#account-options');
 const status = document.querySelector('#report-status');
 const retryButton = document.querySelector('#retry-report');
 const chartContainer = document.querySelector('#report-chart');
@@ -11,6 +13,8 @@ const balanceFormat = new Intl.NumberFormat(undefined, {
 let dailyBalances;
 let chart;
 let syntheticReport = false;
+let requestedAccountIds;
+let reportRequest;
 
 const today = new Date();
 const year = today.getFullYear();
@@ -81,20 +85,68 @@ function renderReport() {
   chart.update();
 }
 
-async function loadReport() {
-  status.textContent = 'Loading account balances…';
+function showAccounts(accounts, checkedIds) {
+  const selectedIds = new Set(checkedIds);
+  accountOptions.replaceChildren(...accounts.map(({ id, name, closed, offbudget }) => {
+    const check = document.createElement('input');
+    check.type = 'checkbox';
+    check.value = id;
+    check.checked = selectedIds.has(id);
+    const label = document.createElement('label');
+    label.append(check, name, closed ? ' (closed)' : '', offbudget ? ' (off-budget)' : '');
+    return label;
+  }));
+  accountPicker.hidden = accounts.length === 0;
+}
+
+async function loadReport(accountIds = requestedAccountIds) {
+  requestedAccountIds = accountIds;
+  reportRequest?.abort();
+  reportRequest = new AbortController();
+  const { signal } = reportRequest;
+
+  dailyBalances = undefined;
+  chart?.destroy();
+  chart = undefined;
+  chartContainer.hidden = true;
   retryButton.hidden = true;
+  if (accountIds?.length === 0) {
+    status.textContent = 'Select at least one account.';
+    return;
+  }
+
+  status.textContent = 'Loading account balances…';
 
   try {
-    const response = await fetch(`./api/daily-balances?through=${localToday}`);
+    const options = accountIds ? {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ accountIds }),
+      signal,
+    } : { signal };
+    const response = await fetch(`./api/report?through=${localToday}`, options);
     if (!response.ok) {
       throw new Error('Could not load account balances.');
     }
-    const balances = await response.json();
+    const report = await response.json();
+    if (signal.aborted) {
+      return;
+    }
+
+    if (report.accounts) {
+      showAccounts(report.accounts, report.accountIds);
+      if (report.accountIds.length === 0) {
+        status.textContent = report.accounts.length ? 'Select at least one account.' : 'No accounts are available.';
+        return;
+      }
+    }
     syntheticReport = response.headers.get('X-Report-Source') === 'synthetic';
-    dailyBalances = new Map(balances.map(({ date, balanceMinor }) => [date, balanceMinor]));
+    dailyBalances = new Map(report.balances.map(({ date, balanceMinor }) => [date, balanceMinor]));
     renderReport();
   } catch {
+    if (signal.aborted) {
+      return;
+    }
     dailyBalances = undefined;
     chartContainer.hidden = true;
     status.textContent = 'Could not load account balances.';
@@ -107,5 +159,9 @@ datePicker.addEventListener('change', () => {
     renderReport();
   }
 });
-retryButton.addEventListener('click', loadReport);
+accountPicker.addEventListener('change', () => {
+  const checked = accountOptions.querySelectorAll('input:checked');
+  loadReport(Array.from(checked, input => input.value));
+});
+retryButton.addEventListener('click', () => loadReport());
 loadReport();

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import * as actual from '@actual-app/api';
-import { expandDailyBalances, readDailyChanges } from '../actual/balances.js';
+import { combineDailyBalances, readDailyChanges } from '../actual/balances.js';
 
 test('daily balances match Actual in an isolated budget', async () => {
   const dataDir = await mkdtemp(join(tmpdir(), 'actual-dashboard-test-'));
@@ -14,6 +14,7 @@ test('daily balances match Actual in an isolated budget', async () => {
 
     const account = await actual.createAccount({ name: 'Report account' }, 10000);
     const otherAccount = await actual.createAccount({ name: 'Other account' });
+    const emptyAccount = await actual.createAccount({ name: 'Empty account' });
     const [openingBalance] = await actual.getTransactions(account);
     await actual.updateTransaction(openingBalance.id, { date: '2024-02-27' });
     await actual.addTransactions(account, [
@@ -30,20 +31,34 @@ test('daily balances match Actual in an isolated budget', async () => {
     const [deleted] = await actual.getTransactions(account, '2024-03-01', '2024-03-01');
     await client.send('transactions-batch-update', { deleted: [{ id: deleted.id }] });
     assert.deepEqual(await actual.getTransactions(account, '2024-03-01', '2024-03-01'), []);
+    const transferPayee = (await actual.getPayees()).find(payee => payee.transfer_acct === otherAccount);
+    await actual.addTransactions(account, [
+      { date: '2024-03-02', amount: -200, payee: transferPayee.id },
+    ], { runTransfers: true });
 
-    const changes = await readDailyChanges(actual, account);
-    const daily = expandDailyBalances(changes, '2024-03-02');
+    const changes = await readDailyChanges(actual);
+    const daily = combineDailyBalances(changes, [account], '2024-03-02');
     assert.deepEqual(daily, [
       { date: '2024-02-27', balanceMinor: 10000 },
       { date: '2024-02-28', balanceMinor: 10000 },
       { date: '2024-02-29', balanceMinor: 0 },
       { date: '2024-03-01', balanceMinor: 0 },
-      { date: '2024-03-02', balanceMinor: 0 },
+      { date: '2024-03-02', balanceMinor: -200 },
     ]);
-    assert.deepEqual(expandDailyBalances(changes, '2024-02-26'), []);
+    assert.deepEqual(combineDailyBalances(changes, [account], '2024-02-26'), []);
     for (const { date, balanceMinor } of daily) {
       assert.equal(await actual.getAccountBalance(account, new Date(`${date}T12:00:00`)), balanceMinor);
     }
+
+    const combined = combineDailyBalances(changes, [account, otherAccount, account], '2024-03-02');
+    assert.deepEqual(combined, [
+      { date: '2024-02-29', balanceMinor: 750 },
+      { date: '2024-03-01', balanceMinor: 750 },
+      { date: '2024-03-02', balanceMinor: 750 },
+    ]);
+    assert.equal(await actual.getAccountBalance(otherAccount, new Date('2024-03-02T12:00:00')), 950);
+    assert.deepEqual(combineDailyBalances(changes, [account, emptyAccount], '2024-03-02'), []);
+    assert.deepEqual(combineDailyBalances(changes, [], '2024-03-02'), []);
   } finally {
     try {
       await actual.shutdown();

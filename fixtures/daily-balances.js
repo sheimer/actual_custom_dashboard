@@ -5,31 +5,30 @@ const lateMonthWithdrawalsMinor = [
   16_400, 19_200, 16_800, 18_800, 16_300, 16_900,
   19_600, 16_300, 17_300, 18_400, 16_800, 17_200,
 ];
+const checkingId = 'demo-checking';
+const savingsId = 'demo-savings';
 
-// Generate demo history relative to today so the default date has data.
-export function syntheticDailyBalances(today) {
-  const date = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - 11, 5));
-  const lastDate = new Date(today);
-  // Include tomorrow in UTC for browsers whose local date is already ahead.
-  lastDate.setUTCDate(lastDate.getUTCDate() + 1);
-  let balanceMinor = 100_000;
-  const dailyBalances = [];
+export function syntheticReport(today) {
+  const accounts = [
+    { id: checkingId, name: 'Demo checking', closed: false, offbudget: false },
+    { id: savingsId, name: 'Demo savings', closed: false, offbudget: false },
+  ];
+  const changes = [];
 
-  while (date <= lastDate) {
-    switch (date.getUTCDate()) {
-      case 5:
-        balanceMinor += incomeMinor;
-        break;
-      case 12:
-        balanceMinor -= midMonthWithdrawalMinor;
-        break;
-      case 20:
-        balanceMinor -= lateMonthWithdrawalsMinor[date.getUTCMonth()];
-        break;
+  for (let offset = -11; offset <= 0; offset += 1) {
+    const monthStart = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + offset, 1));
+    const month = monthStart.toISOString().slice(0, 7);
+    const checkingOpening = offset === -11 ? 100_000 : 0;
+    changes.push(
+      { date: `${month}-05`, account: checkingId, changeMinor: checkingOpening + incomeMinor },
+      { date: `${month}-12`, account: checkingId, changeMinor: -midMonthWithdrawalMinor },
+      { date: `${month}-20`, account: checkingId, changeMinor: -lateMonthWithdrawalsMinor[monthStart.getUTCMonth()] },
+    );
+    if (offset >= -8) {
+      const savingsDeposit = offset === -8 ? 50_000 : 1_000;
+      changes.push({ date: `${month}-20`, account: savingsId, changeMinor: savingsDeposit });
     }
-    dailyBalances.push({ date: date.toISOString().slice(0, 10), balanceMinor });
-    date.setUTCDate(date.getUTCDate() + 1);
   }
 
-  return dailyBalances;
+  return { accounts, changes, defaultAccountId: checkingId };
 }

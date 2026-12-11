@@ -2,8 +2,9 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import fastifyStatic from '@fastify/static';
 import Fastify, { LogController } from 'fastify';
+import { combineDailyBalances } from './actual/balances.js';
 import { createActualReport } from './actual/report.js';
-import { syntheticDailyBalances } from './fixtures/daily-balances.js';
+import { syntheticReport } from './fixtures/daily-balances.js';
 
 const app = Fastify({
   logger: true,
@@ -24,7 +25,13 @@ app.get('/custom/chart.umd.min.js', (_request, reply) => {
   return reply.sendFile('chart.umd.min.js', chartDirectory);
 });
 
-app.get('/custom/api/daily-balances', async (request, reply) => {
+app.route({
+  method: ['GET', 'POST'],
+  url: '/custom/api/report',
+  handler: serveReport,
+});
+
+async function serveReport(request, reply) {
   reply.header('Cache-Control', 'no-store');
   const now = new Date();
   const today = now.toISOString().slice(0, 10);
@@ -40,20 +47,37 @@ app.get('/custom/api/daily-balances', async (request, reply) => {
     return reply.code(400).send({ message: 'Invalid report date.' });
   }
 
-  if (useSyntheticData) {
-    reply.header('X-Report-Source', 'synthetic');
-    return syntheticDailyBalances(now).filter(({ date }) => date <= through);
+  const isSelection = request.method === 'POST';
+  const requestedAccounts = request.body?.accountIds;
+  if (isSelection && (!Array.isArray(requestedAccounts) ||
+      !requestedAccounts.every(id => typeof id === 'string'))) {
+    return reply.code(400).send({ message: 'Invalid account selection.' });
   }
-  if (!actualReport.configured) {
+  if (!useSyntheticData && !actualReport.configured) {
     return reply.code(503).send({ message: 'No report data source is configured.' });
   }
+
+  let snapshot;
   try {
-    return await actualReport.load(through);
+    snapshot = useSyntheticData ? syntheticReport(now) : await actualReport.load();
   } catch {
     request.log.warn('Actual Budget report unavailable');
     return reply.code(503).send({ message: 'Could not load the Actual Budget report.' });
   }
-});
+
+  const availableIds = new Set(snapshot.accounts.map(({ id }) => id));
+  const defaultId = useSyntheticData ? snapshot.defaultAccountId : actualReport.defaultAccountId;
+  const accountIds = isSelection ? requestedAccounts : [defaultId].filter(id => availableIds.has(id));
+  if (!accountIds.every(id => availableIds.has(id))) {
+    return reply.code(400).send({ message: 'Invalid account selection.' });
+  }
+  if (useSyntheticData) {
+    reply.header('X-Report-Source', 'synthetic');
+  }
+
+  const balances = combineDailyBalances(snapshot.changes, accountIds, through);
+  return isSelection ? { balances } : { accounts: snapshot.accounts, accountIds, balances };
+}
 
 app.addHook('onClose', () => actualReport.close());
 
