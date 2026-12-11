@@ -20,6 +20,7 @@ label {
 }
 
 input[type="date"],
+select,
 button {
   font: inherit;
   min-height: 2.75rem;

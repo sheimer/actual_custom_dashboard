@@ -53,3 +53,18 @@ export function combineDailyBalances(changes, accountIds, through) {
 
   return balances;
 }
+
+export function dailyBalancesByAccount(changes, accountIds, through) {
+  const changesByAccount = new Map(accountIds.map(id => [id, []]));
+  for (const change of changes) {
+    if (change.date > through) {
+      break;
+    }
+    changesByAccount.get(change.account)?.push(change);
+  }
+
+  return Array.from(changesByAccount, ([accountId, accountChanges]) => ({
+    accountId,
+    balances: combineDailyBalances(accountChanges, [accountId], through),
+  }));
+}

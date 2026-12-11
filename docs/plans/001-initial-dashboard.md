@@ -7,10 +7,11 @@ the date picker and a loading message in the initial HTML, and set the picker to
 the user's local date in the browser as the page opens. Serve the HTML
 independently of budget synchronization.
 
-The report compares the checked accounts' combined end-of-day balance on the
-selected date with their combined balances on the same calendar day in earlier
-months. A December 11 selection with history starting in September shows
-September 11, October 11, November 11, and December 11 in chronological order.
+The report compares end-of-day balances for checked accounts on the selected
+date with the same calendar day in earlier months. It can show a combined
+total or an individual line for each account. A December 11 selection with
+history starting in September shows September 11, October 11, November 11,
+and December 11 in chronological order.
 Changing the selected date redraws the chart using the daily balances already in
 the browser.
 
@@ -86,6 +87,17 @@ accounts cancels in the combined total.
 the selection prompts the user to select an account, and a date change still
 uses the totals already in the browser. Verify sums, staggered opening dates,
 and a transfer in an isolated Actual budget.
+
+## Milestone 3b — Switch chart views (complete)
+
+Default to **Combined total** and offer **One line per account**. Use the same
+monthly dates in both views. The combined total starts at the first shared
+date. Each individual line starts with that account's own history. Load the
+daily balances for both views when the account selection changes.
+
+**Complete when** the user can switch between a combined line and labeled
+individual lines without another request. Verify the chart leaves dates
+before an account's history blank and includes recorded zeros.
 
 ## Milestone 4 — Prepare deployment (pending)
 

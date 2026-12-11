@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import * as actual from '@actual-app/api';
-import { combineDailyBalances, readDailyChanges } from '../actual/balances.js';
+import { combineDailyBalances, dailyBalancesByAccount, readDailyChanges } from '../actual/balances.js';
 
 test('daily balances match Actual in an isolated budget', async () => {
   const dataDir = await mkdtemp(join(tmpdir(), 'actual-dashboard-test-'));
@@ -59,6 +59,19 @@ test('daily balances match Actual in an isolated budget', async () => {
     assert.equal(await actual.getAccountBalance(otherAccount, new Date('2024-03-02T12:00:00')), 950);
     assert.deepEqual(combineDailyBalances(changes, [account, emptyAccount], '2024-03-02'), []);
     assert.deepEqual(combineDailyBalances(changes, [], '2024-03-02'), []);
+
+    assert.deepEqual(dailyBalancesByAccount(changes, [account, otherAccount, emptyAccount], '2024-03-02'), [
+      { accountId: account, balances: daily },
+      {
+        accountId: otherAccount,
+        balances: [
+          { date: '2024-02-29', balanceMinor: 750 },
+          { date: '2024-03-01', balanceMinor: 750 },
+          { date: '2024-03-02', balanceMinor: 950 },
+        ],
+      },
+      { accountId: emptyAccount, balances: [] },
+    ]);
   } finally {
     try {
       await actual.shutdown();

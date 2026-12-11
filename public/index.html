@@ -17,10 +17,15 @@
         <legend>Accounts</legend>
         <div id="account-options"></div>
       </fieldset>
+      <label for="chart-view">Chart view</label>
+      <select id="chart-view">
+        <option value="combined">Combined total</option>
+        <option value="separate">One line per account</option>
+      </select>
       <p id="report-status" role="status">Loading account balances…</p>
       <button id="retry-report" type="button" hidden>Retry</button>
       <div id="report-chart" hidden>
-        <canvas role="img" aria-label="Combined monthly end-of-day balance"></canvas>
+        <canvas role="img" aria-label="Monthly end-of-day account balances"></canvas>
       </div>
     </main>
   </body>

@@ -1,6 +1,7 @@
 import { selectMonthlyBalances } from './monthly-balances.js';
 
 const datePicker = document.querySelector('#report-date');
+const viewPicker = document.querySelector('#chart-view');
 const accountPicker = document.querySelector('#account-picker');
 const accountOptions = document.querySelector('#account-options');
 const status = document.querySelector('#report-status');
@@ -10,7 +11,9 @@ const balanceFormat = new Intl.NumberFormat(undefined, {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 });
-let dailyBalances;
+const accountDetails = new Map();
+const lineColors = ['#437dc1', '#bf6035', '#32876d', '#9165b9', '#9d741b', '#c25582'];
+let reportSeries;
 let chart;
 let syntheticReport = false;
 let requestedAccountIds;
@@ -26,14 +29,22 @@ datePicker.value = localToday;
 
 function renderReport() {
   const selectedDate = datePicker.valueAsDate;
-  const points = selectedDate ? selectMonthlyBalances(dailyBalances, selectedDate) : [];
-  chartContainer.hidden = points.length === 0;
-
   if (!selectedDate) {
+    chartContainer.hidden = true;
     status.textContent = 'Choose a report date.';
     return;
   }
-  if (points.length === 0) {
+
+  const separate = viewPicker.value === 'separate';
+  const series = reportSeries[viewPicker.value];
+  const plotted = series.map(({ dailyBalances, ...style }) => ({
+    style,
+    points: new Map(selectMonthlyBalances(dailyBalances, selectedDate)
+      .map(({ date, balanceMinor }) => [date, balanceMinor])),
+  }));
+  const dates = [...new Set(plotted.flatMap(({ points }) => [...points.keys()]))].sort();
+  chartContainer.hidden = dates.length === 0;
+  if (dates.length === 0) {
     status.textContent = 'No account balances are available for this date range.';
     return;
   }
@@ -43,23 +54,28 @@ function renderReport() {
     // Keep the vertical scale stable as the selected day changes.
     let minBalance = Infinity;
     let maxBalance = -Infinity;
-    for (const balance of dailyBalances.values()) {
-      minBalance = Math.min(minBalance, balance);
-      maxBalance = Math.max(maxBalance, balance);
+    for (const { dailyBalances } of series) {
+      for (const balance of dailyBalances.values()) {
+        minBalance = Math.min(minBalance, balance);
+        maxBalance = Math.max(maxBalance, balance);
+      }
     }
 
     chart = new window.Chart(chartContainer.querySelector('canvas'), {
       type: 'line',
-      data: { datasets: [{ label: 'End-of-day balance', borderColor: '#437dc1' }] },
+      data: { datasets: [] },
       options: {
         animation: false,
         maintainAspectRatio: false,
-        interaction: { mode: 'nearest', intersect: false },
+        interaction: { mode: separate ? 'index' : 'nearest', intersect: false },
         plugins: {
-          legend: { display: false },
+          legend: { display: separate, onClick: null },
           tooltip: {
             callbacks: {
-              label: ({ parsed }) => balanceFormat.format(parsed.y / 100),
+              label: ({ dataset, parsed }) => {
+                const balance = balanceFormat.format(parsed.y / 100);
+                return separate ? `${dataset.label}: ${balance}` : balance;
+              },
             },
           },
         },
@@ -80,14 +96,25 @@ function renderReport() {
       },
     });
   }
-  chart.data.labels = points.map(({ date }) => date);
-  chart.data.datasets[0].data = points.map(({ balanceMinor }) => balanceMinor);
+  chart.data.labels = dates;
+  chart.data.datasets = plotted.map(({ style, points }) => ({
+    ...style,
+    data: dates.map(date => points.get(date) ?? null),
+  }));
   chart.update();
+}
+
+function resetChart() {
+  chart?.destroy();
+  chart = undefined;
+  chartContainer.hidden = true;
 }
 
 function showAccounts(accounts, checkedIds) {
   const selectedIds = new Set(checkedIds);
-  accountOptions.replaceChildren(...accounts.map(({ id, name, closed, offbudget }) => {
+  accountDetails.clear();
+  accountOptions.replaceChildren(...accounts.map(({ id, name, closed, offbudget }, index) => {
+    accountDetails.set(id, { name, index });
     const check = document.createElement('input');
     check.type = 'checkbox';
     check.value = id;
@@ -99,16 +126,39 @@ function showAccounts(accounts, checkedIds) {
   accountPicker.hidden = accounts.length === 0;
 }
 
+function indexBalances(balances) {
+  return new Map(balances.map(({ date, balanceMinor }) => [date, balanceMinor]));
+}
+
+function prepareSeries(report) {
+  const combined = [{
+    label: 'Combined total',
+    borderColor: lineColors[0],
+    dailyBalances: indexBalances(report.balances),
+  }];
+  const separate = report.accountBalances.map(({ accountId, balances }) => {
+    const { name, index } = accountDetails.get(accountId);
+    const colorCycle = Math.floor(index / lineColors.length);
+    const color = lineColors[index % lineColors.length];
+    return {
+      label: name,
+      borderColor: color,
+      backgroundColor: color,
+      borderDash: colorCycle ? [4 + 2 * colorCycle, 4] : [],
+      dailyBalances: indexBalances(balances),
+    };
+  });
+  return { combined, separate };
+}
+
 async function loadReport(accountIds = requestedAccountIds) {
   requestedAccountIds = accountIds;
   reportRequest?.abort();
   reportRequest = new AbortController();
   const { signal } = reportRequest;
 
-  dailyBalances = undefined;
-  chart?.destroy();
-  chart = undefined;
-  chartContainer.hidden = true;
+  reportSeries = undefined;
+  resetChart();
   retryButton.hidden = true;
   if (accountIds?.length === 0) {
     status.textContent = 'Select at least one account.';
@@ -141,21 +191,27 @@ async function loadReport(accountIds = requestedAccountIds) {
       }
     }
     syntheticReport = response.headers.get('X-Report-Source') === 'synthetic';
-    dailyBalances = new Map(report.balances.map(({ date, balanceMinor }) => [date, balanceMinor]));
+    reportSeries = prepareSeries(report);
     renderReport();
   } catch {
     if (signal.aborted) {
       return;
     }
-    dailyBalances = undefined;
-    chartContainer.hidden = true;
+    reportSeries = undefined;
+    resetChart();
     status.textContent = 'Could not load account balances.';
     retryButton.hidden = false;
   }
 }
 
 datePicker.addEventListener('change', () => {
-  if (dailyBalances) {
+  if (reportSeries) {
+    renderReport();
+  }
+});
+viewPicker.addEventListener('change', () => {
+  if (reportSeries) {
+    resetChart();
     renderReport();
   }
 });

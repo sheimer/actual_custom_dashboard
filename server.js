@@ -2,7 +2,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import fastifyStatic from '@fastify/static';
 import Fastify, { LogController } from 'fastify';
-import { combineDailyBalances } from './actual/balances.js';
+import { combineDailyBalances, dailyBalancesByAccount } from './actual/balances.js';
 import { createActualReport } from './actual/report.js';
 import { syntheticReport } from './fixtures/daily-balances.js';
 
@@ -75,8 +75,11 @@ async function serveReport(request, reply) {
     reply.header('X-Report-Source', 'synthetic');
   }
 
-  const balances = combineDailyBalances(snapshot.changes, accountIds, through);
-  return isSelection ? { balances } : { accounts: snapshot.accounts, accountIds, balances };
+  const report = {
+    balances: combineDailyBalances(snapshot.changes, accountIds, through),
+    accountBalances: dailyBalancesByAccount(snapshot.changes, accountIds, through),
+  };
+  return isSelection ? report : { accounts: snapshot.accounts, accountIds, ...report };
 }
 
 app.addHook('onClose', () => actualReport.close());
