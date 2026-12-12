@@ -57,3 +57,12 @@ labels closed and off-budget accounts.
 
 Run `npm test` to check the report's calendar and balance rules against
 synthetic data and an isolated local Actual budget.
+
+## Deployment
+
+For WSL development run the local commands above inside WSL and open
+[localhost:3080/custom/](http://localhost:3080/custom/) in the Windows
+browser with localhost forwarding enabled. Apache is unnecessary locally.
+
+For Debian ARM64 see [installation](docs/deployment.md) and
+[release and rollback](docs/updates.md). Upload and activation are separate.

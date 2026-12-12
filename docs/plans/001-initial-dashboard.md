@@ -99,7 +99,11 @@ daily balances for both views when the account selection changes.
 individual lines without another request. Verify the chart leaves dates
 before an account's history blank and includes recorded zeros.
 
-## Milestone 4 — Prepare deployment (pending)
+## Milestone 4 — Prepare deployment (complete)
+
+See [host setup](../deployment.md) and [release and rollback](../updates.md).
+The operator uploads a Git archive and runs the updater manually.
+Live verification remains part of installation.
 
 Document deployment to an ARM64 Debian host behind an existing Apache HTTPS
 virtual host. Build or install dependencies for the target system. Route

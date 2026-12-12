@@ -14,3 +14,18 @@
 - Review the diff for unused code and unnecessary complexity. Keep the
   [README](README.md) and [implementation plan](docs/plans/001-initial-dashboard.md)
   accurate when behavior or setup changes.
+
+## Optional parent workspace context
+
+When this repository is checked out inside the personal finance
+workspace, an additional `../AGENTS.md` may exist.
+
+- For deployment, Actual integration, or cross-project work, consult
+  the relevant parent workspace guidance and documentation if available.
+- Keep this repository independently usable without the parent workspace.
+- Apply instructions specific to the Actual fork only when working
+  on that fork.
+- Keep private workspace documentation, project state, credentials,
+  and financial data outside this repository.
+- Prepare production changes as instructions for the operator unless
+  explicitly authorized to perform them.
