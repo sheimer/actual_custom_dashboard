@@ -80,3 +80,44 @@ test('daily balances match Actual in an isolated budget', async () => {
     }
   }
 });
+
+test('the 11th and 12th include each ledger day exactly once', async t => {
+  const dataDir = await mkdtemp(join(tmpdir(), 'actual-cutoff-'));
+  t.after(async () => {
+    try {
+      await actual.shutdown();
+    } finally {
+      await rm(dataDir, { recursive: true, force: true });
+    }
+  });
+  const client = await actual.init({ dataDir, verbose: false });
+  await client.send('create-budget', { budgetName: 'Synthetic cutoffs', avoidUpload: true });
+  const cash = await actual.createAccount({ name: 'Cash' });
+  const savings = await actual.createAccount({ name: 'Savings' });
+  const transfer = (await actual.getPayees()).find(payee => payee.transfer_acct === savings);
+  await actual.addTransactions(cash, [
+    { date: '2024-11-10', amount: 1000 },
+    { date: '2024-11-11', amount: -300, subtransactions: [{ amount: -101 }, { amount: -199 }] },
+    { date: '2024-11-11', amount: -700, payee: transfer.id },
+    { date: '2024-11-12', amount: 23 },
+    { date: '2024-11-13', amount: 9999 },
+  ], { runTransfers: true });
+  await actual.addTransactions(savings, [{ date: '2024-11-12', amount: 450 }]);
+  const [deleted] = await actual.getTransactions(savings, '2024-11-12', '2024-11-12');
+  await client.send('transactions-batch-update', { deleted: [{ id: deleted.id }] });
+
+  const changes = await readDailyChanges(actual);
+  for (const [date, expected] of [['2024-11-11', [0, 700]], ['2024-11-12', [23, 700]]]) {
+    const ids = [cash, savings];
+    const series = dailyBalancesByAccount(changes, ids, date);
+    for (const [index, id] of ids.entries()) {
+      const cutoff = new Date(`${date}T00:00:00`);
+      const balanceMinor = await actual.getAccountBalance(id, cutoff);
+      assert.equal(balanceMinor, expected[index]);
+      assert.deepEqual(series[index].balances.at(-1), { date, balanceMinor });
+    }
+    assert.deepEqual(combineDailyBalances(changes, ids, date).at(-1), {
+      date, balanceMinor: expected[0] + expected[1],
+    });
+  }
+});

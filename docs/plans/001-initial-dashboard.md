@@ -54,7 +54,10 @@ days without transactions, the start of account history, and zero balances.
 
 ## Milestone 3 — Connect the Actual Budget client (complete)
 
-Use `@actual-app/api` 26.11.0, verified with a matching isolated sync server.
+Use `@actual-app/api` 26.12.0. Local tests on 2026-12-13 verified password
+login, repeated synchronization and daily balances with isolated patched
+26.11.0 and 26.12.0 sync servers. Prefer matching versions. Back up the
+private copy before changing versions because the SDK can migrate it on open.
 Keep the Actual server URL, credentials, budget sync ID, optional default
 account ID, and dedicated data directory in server configuration. See the
 [local setup instructions](../../README.md#run-locally-with-actual-budget).

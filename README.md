@@ -31,7 +31,8 @@ credentials.
 
 ## Run locally with Actual Budget
 
-Install the dependencies with `npm ci`. Create a dedicated data directory
+The dashboard uses Node.js 26 and `@actual-app/api` 26.12.0. Install the
+dependencies with `npm ci`. Create a dedicated data directory
 outside the checkout and restrict access to the operating system user running
 the dashboard. Use an existing absolute directory path for `ACTUAL_DATA_DIR`.
 
@@ -56,7 +57,9 @@ local date and shows a retry button when Actual is unavailable. The picker
 labels closed and off-budget accounts.
 
 Run `npm test` to check the report's calendar and balance rules against
-synthetic data and an isolated local Actual budget.
+synthetic data and an isolated local Actual budget. The tests need no server
+or credentials. They compare daily balances with `getAccountBalance` and
+check that concurrent requests can retry after a shared failure.
 
 ## Deployment
 

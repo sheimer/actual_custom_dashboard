@@ -35,3 +35,18 @@ test('uses at most twelve months in order, and omits days before account history
     dates.slice(-4));
   assert.deepEqual(selectMonthlyBalances(recentBalances, new Date('2024-08-11')), []);
 });
+
+test('switching from the 11th to the 12th selects the same day across a year boundary', () => {
+  const balances = new Map([
+    ['2024-12-11', 0], ['2024-12-12', 23],
+    ['2025-01-11', 700], ['2025-01-12', 723],
+  ]);
+  assert.deepEqual(selectMonthlyBalances(balances, new Date('2025-01-11')), [
+    { date: '2024-12-11', balanceMinor: 0 },
+    { date: '2025-01-11', balanceMinor: 700 },
+  ]);
+  assert.deepEqual(selectMonthlyBalances(balances, new Date('2025-01-12')), [
+    { date: '2024-12-12', balanceMinor: 23 },
+    { date: '2025-01-12', balanceMinor: 723 },
+  ]);
+});
