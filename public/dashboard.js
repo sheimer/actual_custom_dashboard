@@ -1,4 +1,4 @@
-import { selectMonthlyBalances } from './monthly-balances.js';
+import { selectMonthlyBalances, summarizeBalances } from './monthly-balances.js';
 
 const datePicker = document.querySelector('#report-date');
 const rangePicker = document.querySelector('#time-range');
@@ -7,16 +7,23 @@ const accountPicker = document.querySelector('#account-picker');
 const accountOptions = document.querySelector('#account-options');
 const status = document.querySelector('#report-status');
 const retryButton = document.querySelector('#retry-report');
-const chartContainer = document.querySelector('#report-chart');
-const balanceFormat = new Intl.NumberFormat(undefined, {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
+const reportPanel = document.querySelector('#report');
+const currency = { style: 'currency', currency: 'EUR' };
+const balanceFormat = new Intl.NumberFormat(undefined, currency);
+const changeFormat = new Intl.NumberFormat(undefined, { ...currency, signDisplay: 'exceptZero' });
+const percentFormat = new Intl.NumberFormat(undefined, {
+  style: 'percent', signDisplay: 'exceptZero', maximumFractionDigits: 1,
+});
+const dateFormat = new Intl.DateTimeFormat(undefined, {
+  day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
+});
+const monthFormat = new Intl.DateTimeFormat(undefined, {
+  month: 'short', year: '2-digit', timeZone: 'UTC',
 });
 const accountDetails = new Map();
-const lineColors = ['#437dc1', '#bf6035', '#32876d', '#9165b9', '#9d741b', '#c25582'];
+const darkMode = matchMedia('(prefers-color-scheme: dark)');
 let reportSeries;
 let chart;
-let syntheticReport = false;
 let requestedAccountIds;
 let reportRequest;
 
@@ -61,41 +68,88 @@ const localToday = `${year}-${month}-${day}`;
 datePicker.value = localToday;
 datePicker.max = localToday;
 
+function showComparison(selector, comparison) {
+  const tile = document.querySelector(selector);
+  const value = tile.querySelector('strong');
+  const percent = tile.querySelector('em');
+  value.classList.toggle('positive', comparison?.change > 0);
+  value.classList.toggle('negative', comparison?.change < 0);
+  value.querySelector('span').textContent = comparison ? changeFormat.format(comparison.change / 100) : '—';
+  percent.hidden = comparison?.ratio == null;
+  percent.textContent = percent.hidden ? '' : percentFormat.format(comparison.ratio);
+  const detail = tile.querySelector('small');
+  if (comparison) {
+    const time = document.createElement('time');
+    time.dateTime = comparison.date;
+    time.textContent = dateFormat.format(new Date(comparison.date));
+    detail.replaceChildren(balanceFormat.format(comparison.previous / 100) + ' · ', time);
+  } else {
+    detail.textContent = 'No comparison available';
+  }
+}
+
+function showSummary(selectedDate, points) {
+  const summary = summarizeBalances(reportSeries.combined, selectedDate, points);
+  const count = reportSeries.separate.length;
+  document.querySelector('#current strong').textContent = summary.current === undefined
+    ? '—' : balanceFormat.format(summary.current / 100);
+  document.querySelector('#current small').textContent = summary.current === undefined
+    ? 'No shared history' : `${dateFormat.format(selectedDate)} · ${count} ${count === 1 ? 'account' : 'accounts'}`;
+  showComparison('#last-month', summary.month);
+  showComparison('#last-year', summary.year);
+
+  const footer = document.querySelector('footer');
+  footer.hidden = points.length < 2;
+  if (!footer.hidden) {
+    for (const [index, point] of [summary.lowest, summary.highest].entries()) {
+      const item = footer.children[index];
+      item.querySelector('b').textContent = balanceFormat.format(point.balanceMinor / 100);
+      const time = item.querySelector('time');
+      time.dateTime = point.date;
+      time.textContent = dateFormat.format(new Date(point.date));
+    }
+  }
+}
+
 function renderReport() {
   const selectedDate = datePicker.valueAsDate;
   if (!selectedDate || !datePicker.validity.valid) {
-    chartContainer.hidden = true;
-    status.textContent = 'Choose a report date.';
+    reportPanel.hidden = true;
+    status.textContent = 'Choose a report date up to today.';
     return;
   }
 
   const separate = viewPicker.value === 'separate';
-  const series = reportSeries[viewPicker.value];
-  const plotted = series.map(({ dailyBalances, ...style }) => ({
-    style,
-    points: new Map(selectMonthlyBalances(dailyBalances, selectedDate, rangePicker.value)
-      .map(({ date, balanceMinor }) => [date, balanceMinor])),
-  }));
+  const select = balances => selectMonthlyBalances(balances, selectedDate, rangePicker.value);
+  const combined = select(reportSeries.combined);
+  const plotted = separate
+    ? reportSeries.separate.map(({ dailyBalances, name, index }) => ({
+        label: name, index, points: indexBalances(select(dailyBalances)),
+      }))
+    : [{ label: 'Combined total', index: 0, points: indexBalances(combined) }];
   const dates = [...new Set(plotted.flatMap(({ points }) => [...points.keys()]))].sort();
-  chartContainer.hidden = dates.length === 0;
+  reportPanel.hidden = dates.length === 0;
   if (dates.length === 0) {
     status.textContent = 'No account balances are available for this date range.';
     return;
   }
 
-  status.textContent = syntheticReport ? 'Showing synthetic account balances.' : '';
-  if (!chart) {
-    // Keep the vertical scale stable as the selected day changes.
-    let minBalance = Infinity;
-    let maxBalance = -Infinity;
-    for (const { dailyBalances } of series) {
-      for (const balance of dailyBalances.values()) {
-        minBalance = Math.min(minBalance, balance);
-        maxBalance = Math.max(maxBalance, balance);
-      }
-    }
+  status.textContent = '';
+  showSummary(selectedDate, combined);
+  document.querySelector('#period').textContent =
+    dateFormat.formatRange(new Date(dates[0]), new Date(dates.at(-1)));
+  drawChart(dates, plotted, separate);
+}
 
-    chart = new window.Chart(chartContainer.querySelector('canvas'), {
+function drawChart(dates, plotted, separate) {
+  const colors = darkMode.matches
+    ? ['#90adff', '#42ccba', '#ffb75c', '#ee98ce', '#c6a9ff', '#f59386']
+    : ['#395ac8', '#0b877c', '#bb6709', '#a74389', '#7951bc', '#b74737'];
+  if (!chart) {
+    const styles = getComputedStyle(document.documentElement);
+    const color = styles.getPropertyValue('--muted');
+    const grid = styles.getPropertyValue('--rule');
+    chart = new window.Chart(document.querySelector('canvas'), {
       type: 'line',
       data: { datasets: [] },
       options: {
@@ -103,7 +157,10 @@ function renderReport() {
         maintainAspectRatio: false,
         interaction: { mode: separate ? 'index' : 'nearest', intersect: false },
         plugins: {
-          legend: { display: separate, onClick: null },
+          legend: {
+            align: 'start', onClick: null,
+            labels: { color, usePointStyle: true, pointStyle: 'line', padding: 16 },
+          },
           tooltip: {
             callbacks: {
               label: ({ dataset, parsed }) => {
@@ -115,33 +172,47 @@ function renderReport() {
         },
         scales: {
           x: {
+            grid: { display: false },
+            border: { display: false },
             ticks: {
+              color, maxRotation: 0, autoSkipPadding: 16,
               callback(value) {
-                return this.getLabelForValue(value).slice(0, 7);
+                return monthFormat.format(new Date(this.getLabelForValue(value)));
               },
             },
           },
           y: {
-            suggestedMin: minBalance,
-            suggestedMax: maxBalance,
-            ticks: { callback: value => balanceFormat.format(value / 100) },
+            grid: { color: grid },
+            border: { display: false },
+            ticks: { color, maxTicksLimit: 7, precision: 0, callback: value => balanceFormat.format(value / 100) },
           },
         },
       },
     });
   }
   chart.data.labels = dates;
-  chart.data.datasets = plotted.map(({ style, points }) => ({
-    ...style,
-    data: dates.map(date => points.get(date) ?? null),
-  }));
+  chart.data.datasets = plotted.map(({ label, index, points }) => {
+    const color = colors[index % colors.length];
+    const cycle = Math.floor(index / colors.length);
+    return {
+      label,
+      borderColor: color,
+      borderDash: cycle ? [4 + 2 * cycle, 4] : [],
+      backgroundColor: color + '18',
+      fill: separate ? false : 'start',
+      pointBackgroundColor: color,
+      pointBorderWidth: 2,
+      pointRadius: dates.length > 24 ? 1 : 3,
+      data: dates.map(date => points.get(date) ?? null),
+    };
+  });
   chart.update();
 }
 
 function resetChart() {
   chart?.destroy();
   chart = undefined;
-  chartContainer.hidden = true;
+  reportPanel.hidden = true;
 }
 
 function showAccounts(accounts, checkedIds) {
@@ -165,24 +236,13 @@ function indexBalances(balances) {
 }
 
 function prepareSeries(report) {
-  const combined = [{
-    label: 'Combined total',
-    borderColor: lineColors[0],
-    dailyBalances: indexBalances(report.balances),
-  }];
-  const separate = report.accountBalances.map(({ accountId, balances }) => {
-    const { name, index } = accountDetails.get(accountId);
-    const colorCycle = Math.floor(index / lineColors.length);
-    const color = lineColors[index % lineColors.length];
-    return {
-      label: name,
-      borderColor: color,
-      backgroundColor: color,
-      borderDash: colorCycle ? [4 + 2 * colorCycle, 4] : [],
+  return {
+    combined: indexBalances(report.balances),
+    separate: report.accountBalances.map(({ accountId, balances }) => ({
+      ...accountDetails.get(accountId),
       dailyBalances: indexBalances(balances),
-    };
-  });
-  return { combined, separate };
+    })),
+  };
 }
 
 async function loadReport() {
@@ -218,6 +278,7 @@ async function loadReport() {
       return;
     }
 
+    document.querySelector('#sample').hidden = response.headers.get('X-Report-Source') !== 'synthetic';
     if (report.accounts) {
       showAccounts(report.accounts, report.accountIds);
       if (accountIds) {
@@ -229,7 +290,6 @@ async function loadReport() {
         return;
       }
     }
-    syntheticReport = response.headers.get('X-Report-Source') === 'synthetic';
     reportSeries = prepareSeries(report);
     renderReport();
   } catch {
@@ -253,13 +313,15 @@ rangePicker.addEventListener('change', () => {
   savePreferences();
   redrawReport();
 });
+function rebuildChart() {
+  resetChart();
+  redrawReport();
+}
 viewPicker.addEventListener('change', () => {
   savePreferences();
-  if (reportSeries) {
-    resetChart();
-    renderReport();
-  }
+  rebuildChart();
 });
+darkMode.addEventListener('change', rebuildChart);
 accountPicker.addEventListener('change', () => {
   const checked = accountOptions.querySelectorAll('input:checked');
   requestedAccountIds = Array.from(checked, input => input.value);

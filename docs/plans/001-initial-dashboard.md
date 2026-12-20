@@ -1,5 +1,7 @@
 # Initial dashboard plan
 
+Updated 2026-12-20
+
 ## Goal and first report
 
 Serve a lightweight companion dashboard for Actual Budget at `/custom/`. Show
@@ -111,6 +113,20 @@ the browser. Always open on the local date. Restore the account list and
 its balances together in one request. Ignore obsolete IDs during restore,
 preserve an empty selection and use the configured default on a first visit.
 The dashboard still works when storage is disabled.
+
+## Sidebar and balance comparisons (complete)
+
+Keep the date, range, view and account checkboxes visible to the left of the
+report on desktop. Stack them above it on smaller screens. At Full HD the
+controls, summary, chart and monthly extremes should fit together. A long
+account list scrolls within the sidebar.
+
+In both views show the combined balance on the report date and changes
+from one month and one year earlier, using the same calendar rules as the
+chart. Only calculate percentages against a positive balance. Never replace
+missing history with zero. Show the first occurrence of each combined
+minimum and maximum when at least two monthly samples are available in
+the selected range. Display amounts in EUR using the browser's locale.
 
 ## Milestone 4 — Prepare deployment (complete)
 

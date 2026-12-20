@@ -1,22 +1,31 @@
 # actual_custom_dashboard
 
+Updated 2026-12-20
+
 A standalone companion dashboard for Actual Budget at `/custom/`. The local
 Node service serves the page, its assets, and daily balances from a private
 copy of an Actual Budget file or an opt-in synthetic fixture.
 The browser opens with a date picker set to the user's local date and shows
 a loading message while it fetches daily balances.
 
-Check the accounts to include in the chart, then choose **Combined total** or
+Check the accounts in the sidebar, then choose **Combined total** or
 **One line per account**. The report compares end-of-day balances on the selected
 date with the same calendar day in earlier months. **Time range** defaults
 to 13 months so the first point can show the same month last year. Choose
 3, 6, 12, 13 or 24 months, **Year to date** (January through the report
-month) or **All available**. Shorter months use their last day. The combined total starts
-when every checked account has history. Individual lines start with each
-account's own history. Changing the date, range or chart view uses the balances
+month) or **All available**. Shorter months use their last day. The combined
+total starts when every checked account has history. Individual lines start
+with each account's own history. Changing the date, range or chart view uses the balances
 already in the browser. See the
 [initial dashboard plan](docs/plans/001-initial-dashboard.md) for implementation
 details and deployment status.
+
+Both views summarize the combined balance in euros on the report date.
+Changes compare it with the same day last month and last year even if those
+dates fall outside the chart. Missing history shows a dash. Percentages
+require a positive earlier balance. The lowest and highest combined points
+refer to the monthly samples in the selected range.
+On small screens the controls move above the report.
 
 The browser remembers your time range, chart view and explicitly selected
 account IDs in local storage, including an empty selection. It opens on

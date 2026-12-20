@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { selectMonthlyBalances } from '../public/monthly-balances.js';
+import { selectMonthlyBalances, summarizeBalances } from '../public/monthly-balances.js';
 
 test('uses the last available calendar day in shorter months', () => {
   for (const [year, lastDay] of [[2023, 28], [2024, 29]]) {
@@ -65,4 +65,34 @@ test('switching from the 11th to the 12th selects the same day across a year bou
     { date: '2024-12-12', balanceMinor: 23 },
     { date: '2025-01-12', balanceMinor: 723 },
   ]);
+});
+
+test('comparisons use the report day outside the range, extremes use only plotted totals', () => {
+  const daily = new Map([
+    ['2023-03-31', 400], ['2024-01-31', 125], ['2024-02-28', -900],
+    ['2024-02-29', 100], ['2024-03-31', 125], ['2024-04-30', 900],
+  ]);
+  const date = new Date('2024-03-31');
+  const points = selectMonthlyBalances(daily, date, '3');
+  assert.deepEqual(summarizeBalances(daily, date, points), {
+    current: 125,
+    month: { date: '2024-02-29', previous: 100, change: 25, ratio: 0.25 },
+    year: { date: '2023-03-31', previous: 400, change: -275, ratio: -0.6875 },
+    lowest: { date: '2024-02-29', balanceMinor: 100 },
+    highest: { date: '2024-01-31', balanceMinor: 125 },
+  });
+});
+
+test('zero and negative baselines show amounts only and missing history stays unavailable', () => {
+  const daily = new Map([['2023-02-28', -20], ['2024-01-29', 0], ['2024-02-29', 0]]);
+  const date = new Date('2024-02-29');
+  const summary = summarizeBalances(daily, date, selectMonthlyBalances(daily, date));
+  assert.equal(summary.current, 0);
+  assert.deepEqual(summary.month, { date: '2024-01-29', previous: 0, change: 0, ratio: null });
+  assert.deepEqual(summary.year, { date: '2023-02-28', previous: -20, change: 20, ratio: null });
+  const early = new Date('2023-02-28');
+  assert.equal(summarizeBalances(daily, early, selectMonthlyBalances(daily, early)).month, null);
+  assert.deepEqual(summarizeBalances(new Map(), date, []), {
+    current: undefined, month: null, year: null, lowest: undefined, highest: undefined,
+  });
 });

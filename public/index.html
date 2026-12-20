@@ -10,32 +10,77 @@
   </head>
   <body>
     <main>
-      <h1>Account balance history</h1>
-      <label for="report-date">Report date</label>
-      <input id="report-date" type="date">
-      <label for="time-range">Time range</label>
-      <select id="time-range">
-        <option value="3">3 months</option>
-        <option value="6">6 months</option>
-        <option value="12">12 months</option>
-        <option value="13" selected>13 months</option>
-        <option value="24">24 months</option>
-        <option value="ytd">Year to date</option>
-        <option value="all">All available</option>
-      </select>
-      <fieldset id="account-picker" hidden>
-        <legend>Accounts</legend>
-        <div id="account-options"></div>
-      </fieldset>
-      <label for="chart-view">Chart view</label>
-      <select id="chart-view">
-        <option value="combined">Combined total</option>
-        <option value="separate">One line per account</option>
-      </select>
-      <p id="report-status" role="status">Loading account balances…</p>
-      <button id="retry-report" type="button" hidden>Retry</button>
-      <div id="report-chart" hidden>
-        <canvas role="img" aria-label="Monthly end-of-day account balances"></canvas>
+      <header>
+        <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="9" fill="var(--brand)"/>
+          <path d="M8 22V17 M16 22V10 M24 22V14" stroke="var(--paper)" stroke-width="4" stroke-linecap="round"/>
+        </svg>
+        <h1>Account balance history</h1>
+        <span id="sample" hidden>Sample data</span>
+      </header>
+      <div class="layout">
+        <aside aria-label="Report settings">
+          <label>Report date
+            <input id="report-date" type="date">
+          </label>
+          <label>Time range
+            <select id="time-range">
+              <option value="3">3 months</option>
+              <option value="6">6 months</option>
+              <option value="12">12 months</option>
+              <option value="13" selected>13 months</option>
+              <option value="24">24 months</option>
+              <option value="ytd">Year to date</option>
+              <option value="all">All available</option>
+            </select>
+          </label>
+          <label>Chart view
+            <select id="chart-view">
+              <option value="combined">Combined total</option>
+              <option value="separate">One line per account</option>
+            </select>
+          </label>
+          <fieldset id="account-picker" hidden>
+            <legend>Accounts</legend>
+            <div id="account-options"></div>
+          </fieldset>
+        </aside>
+        <div>
+          <p id="report-status" role="status">Loading account balances…</p>
+          <button id="retry-report" type="button" hidden>Retry</button>
+          <div id="report" hidden>
+            <div class="summary" aria-live="polite">
+              <div id="current">
+                Combined balance
+                <strong></strong>
+                <small></small>
+              </div>
+              <div id="last-month">
+                vs. last month
+                <strong><span></span><em></em></strong>
+                <small></small>
+              </div>
+              <div id="last-year">
+                vs. last year
+                <strong><span></span><em></em></strong>
+                <small></small>
+              </div>
+            </div>
+            <section>
+              <div class="heading">
+                <h2>Monthly balances</h2>
+                <span id="period"></span>
+              </div>
+              <div id="report-chart">
+                <canvas role="img" aria-label="Monthly end-of-day account balances"></canvas>
+              </div>
+              <footer hidden>
+                <span>Lowest combined point <b></b> <time></time></span>
+                <span>Highest combined point <b></b> <time></time></span>
+              </footer>
+            </section>
+          </div>
+        </div>
       </div>
     </main>
   </body>
