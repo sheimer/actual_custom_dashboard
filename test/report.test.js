@@ -1,6 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createActualReport } from '../actual/report.js';
+import { createActualReport, selectAccountIds } from '../actual/report.js';
+
+test('restoring accounts keeps valid selections, including an explicit empty selection', () => {
+  const accounts = [{ id: 'checking' }, { id: 'savings' }];
+  assert.deepEqual(selectAccountIds(accounts, 'checking'), ['checking']);
+  assert.deepEqual(selectAccountIds(accounts, 'missing'), []);
+  assert.deepEqual(selectAccountIds(accounts, 'checking', [], true), []);
+  assert.deepEqual(selectAccountIds(accounts, 'checking', ['old'], true), []);
+  assert.deepEqual(selectAccountIds(accounts, 'checking', ['old', 'savings', 'savings'], true),
+    ['savings']);
+  assert.equal(selectAccountIds(accounts, 'checking', ['old', 'savings'], false), null);
+});
 
 test('concurrent loads share a failure and the next request retries', async t => {
   // A relative data directory fails validation before any network access.

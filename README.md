@@ -18,6 +18,12 @@ already in the browser. See the
 [initial dashboard plan](docs/plans/001-initial-dashboard.md) for implementation
 details and deployment status.
 
+The browser remembers your time range, chart view and explicitly selected
+account IDs in local storage, including an empty selection. It opens on
+today's date. Saved choices take precedence over the configured default.
+Removed accounts drop out of the selection. Account names, dates, and
+balances are never saved in these preferences.
+
 ## Run locally with synthetic balances
 
 With Node.js 26 and npm, run the following from the repository root.

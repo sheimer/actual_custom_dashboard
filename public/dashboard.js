@@ -20,6 +20,38 @@ let syntheticReport = false;
 let requestedAccountIds;
 let reportRequest;
 
+const preferenceKey = 'actual-custom-dashboard.balance-history';
+
+function restorePreferences() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(preferenceKey));
+    if (!saved) return;
+    if (Array.from(rangePicker.options).some(option => option.value === saved.range)) {
+      rangePicker.value = saved.range;
+    }
+    if (saved.view === 'combined' || saved.view === 'separate') {
+      viewPicker.value = saved.view;
+    }
+    if (Array.isArray(saved.accountIds) && saved.accountIds.every(id => typeof id === 'string')) {
+      requestedAccountIds = saved.accountIds;
+    }
+  } catch {
+    // Storage may be disabled or contain an unreadable preference.
+  }
+}
+
+function savePreferences() {
+  try {
+    localStorage.setItem(preferenceKey, JSON.stringify({
+      range: rangePicker.value,
+      view: viewPicker.value,
+      accountIds: requestedAccountIds,
+    }));
+  } catch {
+    // The report remains usable when browser storage is unavailable.
+  }
+}
+
 const today = new Date();
 const year = today.getFullYear();
 const month = String(today.getMonth() + 1).padStart(2, '0');
@@ -153,8 +185,8 @@ function prepareSeries(report) {
   return { combined, separate };
 }
 
-async function loadReport(accountIds = requestedAccountIds) {
-  requestedAccountIds = accountIds;
+async function loadReport() {
+  const accountIds = requestedAccountIds;
   reportRequest?.abort();
   reportRequest = new AbortController();
   const { signal } = reportRequest;
@@ -162,7 +194,8 @@ async function loadReport(accountIds = requestedAccountIds) {
   reportSeries = undefined;
   resetChart();
   retryButton.hidden = true;
-  if (accountIds?.length === 0) {
+  const restore = accountDetails.size === 0;
+  if (!restore && accountIds?.length === 0) {
     status.textContent = 'Select at least one account.';
     return;
   }
@@ -173,7 +206,7 @@ async function loadReport(accountIds = requestedAccountIds) {
     const options = accountIds ? {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ accountIds }),
+      body: JSON.stringify({ accountIds, restore }),
       signal,
     } : { signal };
     const response = await fetch(`./api/report?through=${localToday}`, options);
@@ -187,6 +220,10 @@ async function loadReport(accountIds = requestedAccountIds) {
 
     if (report.accounts) {
       showAccounts(report.accounts, report.accountIds);
+      if (accountIds) {
+        requestedAccountIds = report.accountIds;
+        savePreferences();
+      }
       if (report.accountIds.length === 0) {
         status.textContent = report.accounts.length ? 'Select at least one account.' : 'No accounts are available.';
         return;
@@ -212,8 +249,12 @@ function redrawReport() {
   }
 }
 datePicker.addEventListener('change', redrawReport);
-rangePicker.addEventListener('change', redrawReport);
+rangePicker.addEventListener('change', () => {
+  savePreferences();
+  redrawReport();
+});
 viewPicker.addEventListener('change', () => {
+  savePreferences();
   if (reportSeries) {
     resetChart();
     renderReport();
@@ -221,7 +262,10 @@ viewPicker.addEventListener('change', () => {
 });
 accountPicker.addEventListener('change', () => {
   const checked = accountOptions.querySelectorAll('input:checked');
-  loadReport(Array.from(checked, input => input.value));
+  requestedAccountIds = Array.from(checked, input => input.value);
+  savePreferences();
+  loadReport();
 });
-retryButton.addEventListener('click', () => loadReport());
+retryButton.addEventListener('click', loadReport);
+restorePreferences();
 loadReport();

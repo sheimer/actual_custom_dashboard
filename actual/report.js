@@ -1,5 +1,15 @@
 import { Worker } from 'node:worker_threads';
 
+export function selectAccountIds(accounts, defaultId, requestedIds, restore) {
+  const available = new Set(accounts.map(({ id }) => id));
+  if (!requestedIds) return available.has(defaultId) ? [defaultId] : [];
+
+  const ids = [...new Set(requestedIds)];
+  // Saved selections may outlive an account. Reject unknown IDs on normal edits.
+  if (restore) return ids.filter(id => available.has(id));
+  return ids.every(id => available.has(id)) ? ids : null;
+}
+
 export function createActualReport(env) {
   const config = {
     budgetPassword: env.ACTUAL_BUDGET_PASSWORD,

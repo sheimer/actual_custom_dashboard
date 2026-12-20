@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import fastifyStatic from '@fastify/static';
 import Fastify, { LogController } from 'fastify';
 import { combineDailyBalances, dailyBalancesByAccount } from './actual/balances.js';
-import { createActualReport } from './actual/report.js';
+import { createActualReport, selectAccountIds } from './actual/report.js';
 import { syntheticReport } from './fixtures/daily-balances.js';
 
 const app = Fastify({
@@ -65,10 +65,10 @@ async function serveReport(request, reply) {
     return reply.code(503).send({ message: 'Could not load the Actual Budget report.' });
   }
 
-  const availableIds = new Set(snapshot.accounts.map(({ id }) => id));
+  const restore = isSelection && request.body.restore === true;
   const defaultId = useSyntheticData ? snapshot.defaultAccountId : actualReport.defaultAccountId;
-  const accountIds = isSelection ? requestedAccounts : [defaultId].filter(id => availableIds.has(id));
-  if (!accountIds.every(id => availableIds.has(id))) {
+  const accountIds = selectAccountIds(snapshot.accounts, defaultId, requestedAccounts, restore);
+  if (!accountIds) {
     return reply.code(400).send({ message: 'Invalid account selection.' });
   }
   if (useSyntheticData) {
@@ -79,7 +79,7 @@ async function serveReport(request, reply) {
     balances: combineDailyBalances(snapshot.changes, accountIds, through),
     accountBalances: dailyBalancesByAccount(snapshot.changes, accountIds, through),
   };
-  return isSelection ? report : { accounts: snapshot.accounts, accountIds, ...report };
+  return isSelection && !restore ? report : { accounts: snapshot.accounts, accountIds, ...report };
 }
 
 app.addHook('onClose', () => actualReport.close());

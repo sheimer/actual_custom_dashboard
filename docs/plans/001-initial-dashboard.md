@@ -104,6 +104,14 @@ daily balances for both views when the account selection changes.
 individual lines without another request. Verify the chart leaves dates
 before an account's history blank and includes recorded zeros.
 
+## Saved report preferences (complete)
+
+Store the range, chart view and explicitly checked account IDs locally in
+the browser. Always open on the local date. Restore the account list and
+its balances together in one request. Ignore obsolete IDs during restore,
+preserve an empty selection and use the configured default on a first visit.
+The dashboard still works when storage is disabled.
+
 ## Milestone 4 — Prepare deployment (complete)
 
 See [host setup](../deployment.md) and [release and rollback](../updates.md).
