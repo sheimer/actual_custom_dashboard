@@ -8,10 +8,12 @@ a loading message while it fetches daily balances.
 
 Check the accounts to include in the chart, then choose **Combined total** or
 **One line per account**. The report compares end-of-day balances on the selected
-date with the same calendar day in earlier months. It shows up to 12 monthly
-points and uses the last day of any shorter month. The combined total starts
+date with the same calendar day in earlier months. **Time range** defaults
+to 13 months so the first point can show the same month last year. Choose
+3, 6, 12, 13 or 24 months, **Year to date** (January through the report
+month) or **All available**. Shorter months use their last day. The combined total starts
 when every checked account has history. Individual lines start with each
-account's own history. Changing the date or chart view uses the balances
+account's own history. Changing the date, range or chart view uses the balances
 already in the browser. See the
 [initial dashboard plan](docs/plans/001-initial-dashboard.md) for implementation
 details and deployment status.

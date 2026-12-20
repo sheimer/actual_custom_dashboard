@@ -18,7 +18,7 @@ test('uses the last available calendar day in shorter months', () => {
   }
 });
 
-test('uses at most twelve months in order, and omits days before account history', () => {
+test('includes last December by default and omits days before account history', () => {
   const dates = [
     '2023-12-11',
     '2024-01-11', '2024-02-11', '2024-03-11', '2024-04-11',
@@ -27,13 +27,29 @@ test('uses at most twelve months in order, and omits days before account history
   ];
   const selectedDate = new Date('2024-12-11');
   const balances = new Map(dates.map(date => [date, 100]));
-  assert.deepEqual(selectMonthlyBalances(balances, selectedDate).map(point => point.date),
+  assert.deepEqual(selectMonthlyBalances(balances, selectedDate).map(point => point.date), dates);
+  assert.deepEqual(selectMonthlyBalances(balances, selectedDate, '12').map(point => point.date),
     dates.slice(1));
 
   const recentBalances = new Map(dates.slice(-4).map(date => [date, 100]));
   assert.deepEqual(selectMonthlyBalances(recentBalances, selectedDate).map(point => point.date),
     dates.slice(-4));
   assert.deepEqual(selectMonthlyBalances(recentBalances, new Date('2024-08-11')), []);
+});
+
+test('every range ends at the selected month, even with later data', () => {
+  const dates = Array.from({ length: 30 }, (_, i) =>
+    new Date(Date.UTC(2023, i, 20)).toISOString().slice(0, 10));
+  const balances = new Map(dates.map((date, i) => [date, i]));
+  const reportDate = new Date('2025-03-20');
+  for (const range of ['3', '6', '12', '13', '24', 'ytd', 'all']) {
+    const count = range === 'all' ? 27 : range === 'ytd' ? 3 : Number(range);
+    const points = selectMonthlyBalances(balances, reportDate, range);
+    assert.deepEqual(points.map(point => point.date), dates.slice(27 - count, 27), range);
+  }
+  assert.equal(selectMonthlyBalances(balances, new Date('2025-01-20'), 'ytd').length, 1);
+  assert.deepEqual(selectMonthlyBalances(new Map(), reportDate, 'all'), []);
+  assert.deepEqual(selectMonthlyBalances(balances, new Date('2022-12-20'), 'all'), []);
 });
 
 test('switching from the 11th to the 12th selects the same day across a year boundary', () => {

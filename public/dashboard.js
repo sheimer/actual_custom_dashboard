@@ -1,6 +1,7 @@
 import { selectMonthlyBalances } from './monthly-balances.js';
 
 const datePicker = document.querySelector('#report-date');
+const rangePicker = document.querySelector('#time-range');
 const viewPicker = document.querySelector('#chart-view');
 const accountPicker = document.querySelector('#account-picker');
 const accountOptions = document.querySelector('#account-options');
@@ -26,10 +27,11 @@ const day = String(today.getDate()).padStart(2, '0');
 
 const localToday = `${year}-${month}-${day}`;
 datePicker.value = localToday;
+datePicker.max = localToday;
 
 function renderReport() {
   const selectedDate = datePicker.valueAsDate;
-  if (!selectedDate) {
+  if (!selectedDate || !datePicker.validity.valid) {
     chartContainer.hidden = true;
     status.textContent = 'Choose a report date.';
     return;
@@ -39,7 +41,7 @@ function renderReport() {
   const series = reportSeries[viewPicker.value];
   const plotted = series.map(({ dailyBalances, ...style }) => ({
     style,
-    points: new Map(selectMonthlyBalances(dailyBalances, selectedDate)
+    points: new Map(selectMonthlyBalances(dailyBalances, selectedDate, rangePicker.value)
       .map(({ date, balanceMinor }) => [date, balanceMinor])),
   }));
   const dates = [...new Set(plotted.flatMap(({ points }) => [...points.keys()]))].sort();
@@ -204,11 +206,13 @@ async function loadReport(accountIds = requestedAccountIds) {
   }
 }
 
-datePicker.addEventListener('change', () => {
+function redrawReport() {
   if (reportSeries) {
     renderReport();
   }
-});
+}
+datePicker.addEventListener('change', redrawReport);
+rangePicker.addEventListener('change', redrawReport);
 viewPicker.addEventListener('change', () => {
   if (reportSeries) {
     resetChart();

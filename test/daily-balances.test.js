@@ -8,8 +8,8 @@ test('the fixture starts with an opening balance and carries end-of-day balances
   const balances = combineDailyBalances(changes, [defaultAccountId], '2024-12-11');
   const byDate = new Map(balances.map(({ date, balanceMinor }) => [date, balanceMinor]));
 
-  assert.equal(balances[0].date, '2024-01-05');
-  assert.equal(byDate.get('2024-01-04'), undefined);
+  assert.equal(balances[0].date, '2022-01-05');
+  assert.equal(byDate.get('2022-01-04'), undefined);
   assert.equal(byDate.get('2024-01-05'), 125_000);
   assert.equal(byDate.get('2024-01-11'), 125_000);
   assert.equal(byDate.get('2024-01-12'), 117_500);
@@ -35,6 +35,6 @@ test('the demo total starts when both accounts have history', () => {
   const { accounts, changes } = syntheticReport(new Date('2024-12-31T12:00:00Z'));
   const combined = combineDailyBalances(changes, accounts.map(({ id }) => id), '2024-12-31');
 
-  assert.deepEqual(combined[0], { date: '2024-04-20', balanceMinor: 148_800 });
-  assert.deepEqual(combined.at(-1), { date: '2024-12-31', balanceMinor: 158_000 });
+  assert.deepEqual(combined[0], { date: '2022-04-20', balanceMinor: 148_800 });
+  assert.deepEqual(combined.at(-1), { date: '2024-12-31', balanceMinor: 182_000 });
 });

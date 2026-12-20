@@ -15,7 +15,9 @@ and December 11 in chronological order.
 Changing the selected date redraws the chart using the daily balances already in
 the browser.
 
-- Show up to 12 monthly points ending in the selected month.
+- End each range in the selected month. Default to 13 points to include the
+  same month last year. Offer 3, 6, 12, 13 and 24 months, January through the
+  report month, or all available history. Range changes reuse loaded data.
 - If an earlier month lacks the selected day, use its last calendar day and show
   the actual date in the tooltip.
 - Carry forward the previous balance on days without transactions. Omit dates

@@ -15,17 +15,17 @@ export function syntheticReport(today) {
   ];
   const changes = [];
 
-  for (let offset = -11; offset <= 0; offset += 1) {
+  for (let offset = -35; offset <= 0; offset += 1) {
     const monthStart = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + offset, 1));
     const month = monthStart.toISOString().slice(0, 7);
-    const checkingOpening = offset === -11 ? 100_000 : 0;
+    const checkingOpening = offset === -35 ? 100_000 : 0;
     changes.push(
       { date: `${month}-05`, account: checkingId, changeMinor: checkingOpening + incomeMinor },
       { date: `${month}-12`, account: checkingId, changeMinor: -midMonthWithdrawalMinor },
       { date: `${month}-20`, account: checkingId, changeMinor: -lateMonthWithdrawalsMinor[monthStart.getUTCMonth()] },
     );
-    if (offset >= -8) {
-      const savingsDeposit = offset === -8 ? 50_000 : 1_000;
+    if (offset >= -32) {
+      const savingsDeposit = offset === -32 ? 50_000 : 1_000;
       changes.push({ date: `${month}-20`, account: savingsId, changeMinor: savingsDeposit });
     }
   }

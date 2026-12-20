@@ -13,6 +13,16 @@
       <h1>Account balance history</h1>
       <label for="report-date">Report date</label>
       <input id="report-date" type="date">
+      <label for="time-range">Time range</label>
+      <select id="time-range">
+        <option value="3">3 months</option>
+        <option value="6">6 months</option>
+        <option value="12">12 months</option>
+        <option value="13" selected>13 months</option>
+        <option value="24">24 months</option>
+        <option value="ytd">Year to date</option>
+        <option value="all">All available</option>
+      </select>
       <fieldset id="account-picker" hidden>
         <legend>Accounts</legend>
         <div id="account-options"></div>
